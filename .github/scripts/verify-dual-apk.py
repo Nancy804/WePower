@@ -20,11 +20,11 @@ REQUIRED = (
     "META-INF/com/google/android/updater-script",
     "webroot/index.html", "webroot/css/app.css", "webroot/js/bridge.js",
     "webroot/js/app.js", "webroot/js/kernelsu.js",
-    "lib/arm64-v8a/libwekit_native.so", "lib/arm64-v8a/libwekit_zygisk.so",
+    "lib/arm64-v8a/libwepower_native.so", "lib/arm64-v8a/libwepower_zygisk.so",
 )
 
 
-def check_apk(apk, tools):
+def check_apk(apk, tools, zygisk_only=False):
     with zipfile.ZipFile(apk) as archive:
         names = archive.namelist()
         assert not [name for name, count in Counter(names).items() if count != 1], "duplicate ZIP entries"
@@ -36,11 +36,15 @@ def check_apk(apk, tools):
         dex = [name for name in names if name.endswith(".dex")]
         assert set(dex) == {"classes.dex", *(f"classes{i}.dex" for i in range(2, len(dex) + 1))}, "noncanonical or duplicate DEX"
         assert {name.split('/')[1] for name in names if name.startswith('lib/') and name.endswith('.so')} == {"arm64-v8a"}
-        assert "assets/xposed_init" in names
         props = dict(line.split('=', 1) for line in archive.read("module.prop").decode().splitlines() if '=' in line and not line.startswith('#'))
-        assert props["id"] == "wekit_zygisk"
+        assert props["id"] == "wepower_zygisk"
         modern = any(name.startswith("META-INF/xposed/") for name in names)
-        assert modern == ("(standard" in props["description"]), "flavor entrypoint mismatch"
+        if zygisk_only:
+            assert "assets/xposed_init" not in names, "unexpected assets/xposed_init in zygisk-only APK"
+            assert not modern, "unexpected META-INF/xposed/* in zygisk-only APK"
+        else:
+            assert "assets/xposed_init" in names
+            assert modern == ("(standard" in props["description"]), "flavor entrypoint mismatch"
 
     badging = subprocess.check_output([str(tools / "aapt2"), "dump", "badging", str(apk)], text=True)
     package = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M)
@@ -51,17 +55,17 @@ def check_apk(apk, tools):
 
 
 def check_installer(apk):
-    with tempfile.TemporaryDirectory(prefix="wekit-module-check-") as work:
+    with tempfile.TemporaryDirectory(prefix="wepower-module-check-") as work:
         work = Path(work)
         module = work / "module"
         module.mkdir()
         temp = work / "tmp"
         temp.mkdir()
         adb = work / "adb"
-        (adb / "wekit").mkdir(parents=True)
-        (adb / "modules/wekit").mkdir(parents=True)
+        (adb / "wepower").mkdir(parents=True)
+        (adb / "modules/wepower").mkdir(parents=True)
         choices = b"0\tcom.tencent.mm\t1\n10\tcom.tencent.mm\t0\n"
-        (adb / "wekit/injection-targets.tsv").write_bytes(choices)
+        (adb / "wepower/injection-targets.tsv").write_bytes(choices)
         old_payload = module / "payload"
         old_payload.mkdir()
         (old_payload / "classes2.dex").write_bytes(b"obsolete")
@@ -73,7 +77,7 @@ def check_installer(apk):
             # temporary directory. No device or real /data/adb is accessed.
             installer = work / "customize.sh"
             installer.write_text(archive.read("customize.sh").decode().replace("/data/adb", str(adb)))
-            loader = archive.read("lib/arm64-v8a/libwekit_zygisk.so")
+            loader = archive.read("lib/arm64-v8a/libwepower_zygisk.so")
         harness = r'''
 ui_print() { :; }
 abort() { echo "$*" >&2; exit 1; }
@@ -99,17 +103,17 @@ unzip() {
         assert (module / "zygisk/arm64-v8a.so").read_bytes() == loader
         assert not (module / "payload").exists()
         assert not list(module.rglob("*.dex"))
-        assert (adb / "wekit_zygisk/injection-targets.tsv").read_bytes() == choices
-        assert (adb / "modules/wekit/disable").exists()
+        assert (adb / "wepower_zygisk/injection-targets.tsv").read_bytes() == choices
+        assert (adb / "modules/wepower/disable").exists()
         retained = b"10\tcom.tencent.mm\t1\n"
-        (adb / "wekit_zygisk/injection-targets.tsv").write_bytes(retained)
+        (adb / "wepower_zygisk/injection-targets.tsv").write_bytes(retained)
         run(True)
-        assert (adb / "wekit_zygisk/injection-targets.tsv").read_bytes() == retained
+        assert (adb / "wepower_zygisk/injection-targets.tsv").read_bytes() == retained
         run(False, ARCH="x86_64")
         missing = work / "missing.zip"
         with zipfile.ZipFile(apk) as source, zipfile.ZipFile(missing, "w") as dest:
             for entry in source.infolist():
-                if entry.filename != "lib/arm64-v8a/libwekit_zygisk.so":
+                if entry.filename != "lib/arm64-v8a/libwepower_zygisk.so":
                     dest.writestr(entry, source.read(entry))
         run(False, ZIPFILE=str(missing))
         corrupt = work / "corrupt.zip"
@@ -124,6 +128,7 @@ def main():
     parser.add_argument("apk", type=Path, nargs="+")
     parser.add_argument("--build-tools", type=Path)
     parser.add_argument("--check-installer", action="store_true")
+    parser.add_argument("--zygisk-only", action="store_true")
     args = parser.parse_args()
     tools = args.build_tools
     if tools is None:
@@ -131,7 +136,7 @@ def main():
         stable = [path for path in (sdk / "build-tools").iterdir() if re.fullmatch(r"\d+\.\d+\.\d+", path.name)]
         tools = max(stable, key=lambda path: tuple(map(int, path.name.split('.'))))
     for apk in args.apk:
-        check_apk(apk.resolve(), tools.resolve())
+        check_apk(apk.resolve(), tools.resolve(), zygisk_only=args.zygisk_only)
         if args.check_installer:
             check_installer(apk.resolve())
 

@@ -46,7 +46,7 @@ android {
             abiFilters += "arm64-v8a"
         }
 
-        buildConfigField("String", "TAG", "\"WeKit\"")
+        buildConfigField("String", "TAG", "\"WePower\"")
         buildConfigField("long", "BUILD_TIMESTAMP", "${System.currentTimeMillis()}L")
     }
 
@@ -84,14 +84,14 @@ android {
 
     @Suppress("LocalVariableName")
     signingConfigs {
-        val _storeFile = System.getenv("WEKIT_KEYSTORE_FILE")
-            ?: runCatching { project.property("WEKIT_KEYSTORE_FILE") }.getOrNull() as? String?
-        val _storePassword = System.getenv("WEKIT_KEYSTORE_PASSWORD")
-            ?: runCatching { project.property("WEKIT_KEYSTORE_PASSWORD") }.getOrNull() as? String?
-        val _keyAlias = System.getenv("WEKIT_KEY_ALIAS")
-            ?: runCatching { project.property("WEKIT_KEY_ALIAS") }.getOrNull() as? String?
-        val _keyPassword = System.getenv("WEKIT_KEY_PASSWORD")
-            ?: runCatching { project.property("WEKIT_KEY_PASSWORD") }.getOrNull() as? String?
+        val _storeFile = System.getenv("WEPOWER_KEYSTORE_FILE")
+            ?: runCatching { project.property("WEPOWER_KEYSTORE_FILE") }.getOrNull() as? String?
+        val _storePassword = System.getenv("WEPOWER_KEYSTORE_PASSWORD")
+            ?: runCatching { project.property("WEPOWER_KEYSTORE_PASSWORD") }.getOrNull() as? String?
+        val _keyAlias = System.getenv("WEPOWER_KEY_ALIAS")
+            ?: runCatching { project.property("WEPOWER_KEY_ALIAS") }.getOrNull() as? String?
+        val _keyPassword = System.getenv("WEPOWER_KEY_PASSWORD")
+            ?: runCatching { project.property("WEPOWER_KEY_PASSWORD") }.getOrNull() as? String?
 
         if (_storeFile != null && _storePassword != null && _keyAlias != null && _keyPassword != null) {
             create("release") {
@@ -146,7 +146,6 @@ android {
         )
         resources.merges += listOf(
             "META-INF/io.netty.versions.properties",
-            "META-INF/xposed/*",
             "org/mozilla/javascript/**"
         )
     }
@@ -192,7 +191,7 @@ androidComponents {
             "generate${variant.name.replaceFirstChar { it.uppercase() }}ZygiskResources"
         ) {
             description = "Generate Zygisk module Resources"
-            templateDir.set(rootProject.layout.projectDirectory.dir("wekit-zygisk/template"))
+            templateDir.set(rootProject.layout.projectDirectory.dir("wepower-zygisk/template"))
             versionCode.set(variant.outputs.single().versionCode)
             versionName.set(variant.outputs.single().versionName)
             variantName.set(variant.name)
@@ -221,7 +220,7 @@ androidComponents {
 
 val generateMethodHashes = tasks.register<GenerateMethodHashesTask>("generateMethodHashes") {
     description = "Generate resolveDex() method hashes"
-    group = "wekit"
+    group = "wepower"
     sourceDir.set(file("src/main/java"))
     outputDir.set(layout.buildDirectory.dir("generated/source/methodhashes"))
     namespace.set(libs.versions.namespace.get())
@@ -244,7 +243,7 @@ tasks.named("preBuild") {
 
 val generateNewFeatures = tasks.register<GenerateNewFeaturesTask>("generateNewFeatures") {
     description = "Collect features added within the last 30 days of history"
-    group = "wekit"
+    group = "wepower"
     sourceDir.set(file("src/main/java"))
     repoDir.set(rootProject.layout.projectDirectory)
     outputDir.set(layout.buildDirectory.dir("generated/source/newfeatures"))
@@ -281,7 +280,7 @@ val r8Tool = configurations.detachedConfiguration(
 )
 
 val generateScriptDepsDex = tasks.register<GenerateScriptDepsDexTask>("generateScriptDepsDex") {
-    group = "wekit"
+    group = "wepower"
     description = "Compile the script-deps extension pack DEX (fastjson2 + okhttp + kotlin-stdlib)"
     jars.from(scriptDeps)
     r8Classpath.from(r8Tool)
@@ -402,28 +401,28 @@ dependencies {
 }
 
 val dexTestWorkerProperties = listOf(
-    "wekit.dexTest.apk",
-    "wekit.dexTest.nativeLibrary",
-    "wekit.dexTest.report",
-    "wekit.dexTest.dexKitVersion",
-    "wekit.dexTest.dexKitRevision",
-    "wekit.dexTest.versionCode",
-    "wekit.dexTest.versionName",
-    "wekit.dexTest.buildTag",
-    "wekit.dexTest.isGooglePlay",
-    "wekit.dexTest.features",
-    "wekit.dexTest.workers",
+    "wepower.dexTest.apk",
+    "wepower.dexTest.nativeLibrary",
+    "wepower.dexTest.report",
+    "wepower.dexTest.dexKitVersion",
+    "wepower.dexTest.dexKitRevision",
+    "wepower.dexTest.versionCode",
+    "wepower.dexTest.versionName",
+    "wepower.dexTest.buildTag",
+    "wepower.dexTest.isGooglePlay",
+    "wepower.dexTest.features",
+    "wepower.dexTest.workers",
 )
 val dexTestWorker = providers.gradleProperty("dexTestWorker").map(String::toBoolean).orElse(false)
-val monetCorpus = providers.gradleProperty("wekit.monetCorpus").map(String::toBoolean).orElse(false)
+val monetCorpus = providers.gradleProperty("wepower.monetCorpus").map(String::toBoolean).orElse(false)
 
 tasks.withType<Test>().configureEach {
-    systemProperty("wekit.monetCorpus", monetCorpus.get())
+    systemProperty("wepower.monetCorpus", monetCorpus.get())
     // Monet resource-graph tests load complete host APKs.
     maxHeapSize = "4g"
     if (dexTestWorker.get()) {
         filter {
-            includeTestsMatching("dev.ujhhgtg.wekit.dextest.DexTestWorkerTest")
+            includeTestsMatching("dev.nancy.wepower.dextest.DexTestWorkerTest")
         }
         dexTestWorkerProperties.forEach { propertyName ->
             systemProperty(propertyName, providers.gradleProperty(propertyName).orNull.orEmpty())
@@ -431,7 +430,7 @@ tasks.withType<Test>().configureEach {
         outputs.upToDateWhen { false }
     } else {
         filter {
-            excludeTestsMatching("dev.ujhhgtg.wekit.dextest.DexTestWorkerTest")
+            excludeTestsMatching("dev.nancy.wepower.dextest.DexTestWorkerTest")
         }
     }
 }

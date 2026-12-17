@@ -1,8 +1,8 @@
 package me.hd.wauxv.data.bean
 
 import androidx.annotation.Keep
-import dev.ujhhgtg.wekit.features.api.core.models.MessageInfo
-import dev.ujhhgtg.wekit.features.api.core.models.MessageType
+import dev.nancy.wepower.features.api.core.models.MessageInfo
+import dev.nancy.wepower.features.api.core.models.MessageType
 
 @Suppress("unused")
 @Keep

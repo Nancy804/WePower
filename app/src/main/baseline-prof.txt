@@ -1,19 +1,19 @@
 # ====================================================================
 # XPOSED ENTRY POINTS (Critical Startup)
 # ====================================================================
-Ldev/ujhhgtg/wekit/loader/entry/lxp/LxpHookEntry;
-Ldev/ujhhgtg/wekit/loader/entry/xp51/Xp51HookEntry;
+Ldev/nancy/wepower/loader/entry/lxp/LxpHookEntry;
+Ldev/nancy/wepower/loader/entry/xp51/Xp51HookEntry;
 
 # ====================================================================
 # CORE APIs & INTERNAL HOOKING INTERFACES
 # ====================================================================
-Ldev/ujhhgtg/wekit/features/api/core/WeAppMsgApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeConversationApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeDatabaseApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeDatabaseListenerApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeMessageApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeServiceApi;
-Ldev/ujhhgtg/wekit/features/api/core/WeUnsafeApi;
-Ldev/ujhhgtg/wekit/features/api/net/WeNetSceneApi;
-Ldev/ujhhgtg/wekit/features/api/net/WePacketHelper;
-Ldev/ujhhgtg/wekit/features/api/net/listener/WePacketDispatcher;
+Ldev/nancy/wepower/features/api/core/WeAppMsgApi;
+Ldev/nancy/wepower/features/api/core/WeConversationApi;
+Ldev/nancy/wepower/features/api/core/WeDatabaseApi;
+Ldev/nancy/wepower/features/api/core/WeDatabaseListenerApi;
+Ldev/nancy/wepower/features/api/core/WeMessageApi;
+Ldev/nancy/wepower/features/api/core/WeServiceApi;
+Ldev/nancy/wepower/features/api/core/WeUnsafeApi;
+Ldev/nancy/wepower/features/api/net/WeNetSceneApi;
+Ldev/nancy/wepower/features/api/net/WePacketHelper;
+Ldev/nancy/wepower/features/api/net/listener/WePacketDispatcher;
