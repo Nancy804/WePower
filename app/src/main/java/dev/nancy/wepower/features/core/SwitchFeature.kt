@@ -15,7 +15,7 @@ abstract class SwitchFeature : BaseFeature() {
      * Public so the settings UI can seed its switches with the same default [startup] uses —
      * otherwise a feature defaulting to on would show as off until first toggled.
      */
-    open val defaultEnabled: Boolean = true
+    open val defaultEnabled: Boolean = false
 
     /** Whether the feature should be active at startup, given the cached preference. */
     protected open val shouldEnableOnStartup: Boolean

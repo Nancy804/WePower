@@ -19,7 +19,7 @@ object CrashInterceptor : SwitchFeature() {
 
     private const val TAG = "CrashInterceptor"
 
-    override val defaultEnabled = false
+    override val defaultEnabled = true
 
     override fun onEnable() {
         JavaCrashHandler.install()
