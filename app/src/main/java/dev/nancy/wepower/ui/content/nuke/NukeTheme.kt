@@ -31,25 +31,25 @@ data class NukeColors(
 fun nukeLightColors(accent: Color): NukeColors =
     NukeColors(
         isLight = true,
-        background = Color(0xFFF4F4F6),
+        background = Color(0xFFF2F4F7),
         surface = Color.White,
-        border = Color(0xFFEFEFEF),
-        textPrimary = Color(0xFF1A1A1A),
-        textSecondary = Color(0xFF757575),
+        border = Color(0xFFE5E7EB),
+        textPrimary = Color(0xFF111827),
+        textSecondary = Color(0xFF6B7280),
         accent = accent,
-        windowDimming = Color.Black.copy(alpha = 0.3f),
+        windowDimming = Color.Black.copy(alpha = 0.28f),
     )
 
 fun nukeDarkColors(accent: Color): NukeColors =
     NukeColors(
         isLight = false,
-        background = Color(0xFF0A0A0A),
-        surface = Color(0xFF161616),
-        border = Color(0xFF242424),
-        textPrimary = Color.White,
-        textSecondary = Color(0xFF888888),
+        background = Color(0xFF0B0D10),
+        surface = Color(0xFF16191F),
+        border = Color(0xFF232833),
+        textPrimary = Color(0xFFF3F4F6),
+        textSecondary = Color(0xFF9CA3AF),
         accent = accent,
-        windowDimming = Color.Black.copy(alpha = 0.6f),
+        windowDimming = Color.Black.copy(alpha = 0.62f),
     )
 
 @Stable

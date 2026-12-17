@@ -11,64 +11,118 @@
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
-    <main class="page-shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">WEPOWER</p>
-          <h1>Zygisk 注入目标</h1>
+    <header class="glass-nav">
+      <div class="glass-nav-inner">
+        <div class="nav-brand">
+          <span class="nav-title">WePower</span>
+          <span class="nav-pill">Zygisk</span>
         </div>
-        <div class="target-count" aria-live="polite">
-          <span id="enabled-count">0</span>
-          <span>已启用</span>
+        <div class="nav-status" aria-live="polite">
+          <span class="status-dot"></span>
+          <span class="status-text"><strong id="enabled-count">0</strong> 已启用</span>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <section class="toolbar" aria-label="目标操作">
-        <button
-          class="button button-secondary"
-          id="export-logcat"
-          type="button"
-        >
-          导出日志
-        </button>
-        <button
-          class="button button-primary"
-          id="refresh-targets"
-          type="button"
-        >
-          刷新列表
-        </button>
+    <main class="page-shell">
+      <section class="hero-card" aria-label="模块概览">
+        <div class="hero-top">
+          <div class="hero-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
+          <div class="hero-copy">
+            <p class="eyebrow">WEPOWER ZYGISK</p>
+            <h1>Zygisk 注入目标</h1>
+            <p class="hero-subtitle">选择需要注入的微信实例，开关变更将于下次启动生效</p>
+          </div>
+        </div>
+
+        <div class="toolbar" aria-label="目标操作">
+          <button
+            class="button button-primary"
+            id="refresh-targets"
+            type="button"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>刷新列表</span>
+          </button>
+          <button
+            class="button button-secondary"
+            id="export-logcat"
+            type="button"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <polyline points="9 15 12 18 15 15" />
+            </svg>
+            <span>导出日志</span>
+          </button>
+        </div>
       </section>
 
       <section class="targets" aria-labelledby="targets-heading">
         <div class="section-heading">
           <h2 id="targets-heading">应用与 Android 用户</h2>
         </div>
-        <div class="loading" id="targets-loading" role="status">
-          正在读取目标...
-        </div>
-        <div class="target-list" id="target-list" hidden></div>
-        <div class="empty-state" id="empty-state" hidden>
-          <h2>没有注入目标</h2>
+
+        <div class="grouped-card">
+          <div class="loading" id="targets-loading" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>正在读取目标...</span>
+          </div>
+          <div class="target-list" id="target-list" hidden></div>
+          <div class="empty-state" id="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" />
+                <path d="M9 12h6" />
+              </svg>
+            </div>
+            <h2>没有注入目标</h2>
+            <p>未检测到已安装的微信实例，请点击上方「刷新列表」重新扫描</p>
+          </div>
         </div>
       </section>
 
-      <details class="diagnostics" id="diagnostics">
-        <summary>WebUI 日志</summary>
-        <div class="diagnostics-toolbar">
-          <code>/data/adb/wepower_zygisk/webui.log</code>
-          <button
-            class="button button-secondary"
-            id="refresh-log"
-            type="button"
-          >
-            重新加载
-          </button>
-        </div>
-        <pre class="log-output" id="device-log" aria-live="polite">
-尚未加载</pre
-        >
-      </details>
+      <section class="diagnostics-section">
+        <details class="diagnostics" id="diagnostics">
+          <summary>
+            <span class="summary-left">
+              <span class="badge-icon badge-amber" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 17 10 11 4 5" />
+                  <line x1="12" y1="19" x2="20" y2="19" />
+                </svg>
+              </span>
+              <span class="summary-text">WebUI 日志</span>
+            </span>
+            <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </summary>
+          <div class="diagnostics-body">
+            <div class="diagnostics-toolbar">
+              <code>/data/adb/wepower_zygisk/webui.log</code>
+              <button
+                class="button button-ghost"
+                id="refresh-log"
+                type="button"
+              >
+                重新加载
+              </button>
+            </div>
+            <pre class="log-output" id="device-log" aria-live="polite">尚未加载</pre>
+          </div>
+        </details>
+      </section>
     </main>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

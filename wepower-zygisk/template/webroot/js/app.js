@@ -245,6 +245,12 @@ function createTargetRow(entry) {
   const row = document.createElement("article");
   row.className = "target-row";
 
+  const badge = document.createElement("div");
+  badge.className = "target-badge";
+  badge.setAttribute("aria-hidden", "true");
+  badge.innerHTML =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+
   const main = document.createElement("div");
   main.className = "target-main";
   const packageName = document.createElement("div");
@@ -292,7 +298,7 @@ function createTargetRow(entry) {
     }
   });
 
-  row.append(main, label);
+  row.append(badge, main, label);
   return row;
 }
 

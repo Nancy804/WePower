@@ -184,7 +184,7 @@ fun NukeTopAppBar(
     }
 }
 
-private val NukeSettingGroupCornerRadius = 20.dp
+private val NukeSettingGroupCornerRadius = 22.dp
 
 /**
  * Shared section title used by [NukeSettingGroup] and by virtualized feature lists whose rows are
@@ -422,20 +422,25 @@ fun NukeVectorCategoryIcon(
     imageVector: ImageVector,
     modifier: Modifier = Modifier,
     error: Boolean = false,
+    tint: Color? = null,
 ) {
     val colors = NukeTheme.colors
-    val color = if (error) Color(0xFFDC2626) else colors.accent
+    val color = when {
+        error -> Color(0xFFDC2626)
+        tint != null -> tint
+        else -> colors.accent
+    }
     Box(
         modifier
-            .size(34.dp)
+            .size(36.dp)
             .clip(NukeSquircleShape(11.dp))
-            .background(color.copy(alpha = if (error) 0.13f else 0.12f)),
+            .background(color.copy(alpha = if (error) 0.14f else 0.13f)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             imageVector = imageVector,
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(19.dp),
             colorFilter = ColorFilter.tint(color),
         )
     }

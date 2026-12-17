@@ -9,8 +9,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,22 +26,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,18 +51,30 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import com.composables.icons.materialsymbols.MaterialSymbols
+import com.composables.icons.materialsymbols.outlined.Build_circle
+import com.composables.icons.materialsymbols.outlined.Chevron_right
+import com.composables.icons.materialsymbols.outlined.Delete_forever
+import com.composables.icons.materialsymbols.outlined.Info
 import com.composables.icons.materialsymbols.outlined.Open_in_new
 import com.composables.icons.materialsymbols.outlined.Settings
+import com.composables.icons.materialsymbols.outlined.Shield
+import com.composables.icons.materialsymbols.outlined.Style
+import com.composables.icons.materialsymbols.outlined.Tune
 import com.composables.icons.materialsymbols.outlinedfilled.Check_circle
-import com.composables.icons.materialsymbols.outlinedfilled.Info
 import com.composables.icons.materialsymbols.outlinedfilled.More_vert
 import com.composables.icons.materialsymbols.outlinedfilled.Warning
 import com.topjohnwu.superuser.Shell
@@ -70,6 +89,11 @@ import dev.nancy.wepower.ui.content.Button
 import dev.nancy.wepower.ui.content.DefaultColumn
 import dev.nancy.wepower.ui.content.IconButton
 import dev.nancy.wepower.ui.content.TextButton
+import dev.nancy.wepower.ui.content.m3AppBarBlur
+import dev.nancy.wepower.ui.content.m3AppBarColor
+import dev.nancy.wepower.ui.content.m3BackdropLayer
+import dev.nancy.wepower.ui.content.nuke.NukeSquircleShape
+import dev.nancy.wepower.ui.content.rememberMaterial3BlurBackdrop
 import dev.nancy.wepower.ui.utils.GitHubIcon
 import dev.nancy.wepower.ui.utils.TelegramIcon
 import dev.nancy.wepower.ui.utils.theme.ModuleAppTheme
@@ -312,6 +336,8 @@ class MainActivity : ComponentActivity() {
     private fun AppContent(resultLauncher: ActivityResultLauncher<String>, onUrlClick: (String) -> Unit) {
         val localizedContext by rememberUpdatedState(LocalWePowerLocalizedContext.current)
         val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+        val barBackdrop = rememberMaterial3BlurBackdrop()
+        val isDark = isSystemInDarkTheme()
 
         var showMenu by remember { mutableStateOf(false) }
         var showAboutDialog by remember { mutableStateOf(false) }
@@ -320,6 +346,9 @@ class MainActivity : ComponentActivity() {
         var showNoRootDialog by remember { mutableStateOf(false) }
         var showModifyHostPkgNameDialog by remember { mutableStateOf(false) }
         var shortcutError by remember { mutableStateOf<String?>(null) }
+        var hostPkgName by remember {
+            mutableStateOf(prefs.getString("host_pkg_name", PackageNames.WECHAT)!!)
+        }
 
         var isLauncherIconEnabled by remember {
             mutableStateOf(
@@ -328,6 +357,57 @@ class MainActivity : ComponentActivity() {
                     "${PackageNames.MODULE}.activity.MainActivityAlias"
                 ).getEnabled(this)
             )
+        }
+
+        val toggleLauncherIcon: () -> Unit = {
+            val componentName = ComponentName(
+                this@MainActivity,
+                "${PackageNames.MODULE}.activity.MainActivityAlias"
+            )
+            val newState = !isLauncherIconEnabled
+            componentName.setEnabled(this@MainActivity, newState)
+            isLauncherIconEnabled = newState
+        }
+
+        val launchWeChat: () -> Unit = {
+            if (!(Shell.isAppGrantedRoot() ?: false)) {
+                showNoRootDialog = true
+            } else {
+                val userId = androidUserId
+                val hostPkg = prefs.getString("host_pkg_name", PackageNames.WECHAT)!!
+                Shell.cmd(
+                    "am force-stop --user $userId $hostPkg",
+                    "am start --user $userId -n $hostPkg/${PackageNames.WECHAT}.ui.LauncherUI"
+                ).submit { result ->
+                    if (result.isSuccess) {
+                        finishAndRemoveTask()
+                    } else {
+                        shortcutError = (result.out + result.err)
+                            .joinToString("\n")
+                            .ifBlank {
+                                localizedContext.getString(
+                                    R.string.module_app_force_start_wechat_failed,
+                                    hostPkg,
+                                )
+                            }
+                    }
+                }
+            }
+        }
+
+        val openModuleSettings: () -> Unit = {
+            val hostPkg = prefs.getString("host_pkg_name", PackageNames.WECHAT)!!
+            try {
+                startActivity(dev.nancy.wepower.utils.android.Intent {
+                    setClassName(hostPkg, "${PackageNames.WECHAT}.ui.LauncherUI")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(BuildConfig.TAG, "1")
+                })
+                isLaunchingWeChat = true
+            } catch (e: Exception) {
+                shortcutError = e.message
+                    ?: localizedContext.getString(R.string.module_app_open_wechat_failed, hostPkg)
+            }
         }
 
         @Composable
@@ -355,34 +435,29 @@ class MainActivity : ComponentActivity() {
                 isActivated = isHookEnabled,
                 title = title,
                 desc = description,
-                color = if (isHookEnabled) Color(0xFF4CAF50) else Color(0xFFF44336),
+                color = if (isHookEnabled) Color(0xFF059669) else Color(0xFFDC2626),
             )
         }
 
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 CenterAlignedTopAppBar(
+                    modifier = Modifier.m3AppBarBlur(barBackdrop, blurRadius = 30f, blendAlpha = 0.78f),
                     title = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = BuildConfig.TAG,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.module_app_version_summary,
-                                    BuildConfig.VERSION_NAME,
-                                    BuildConfig.VERSION_CODE,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            )
-                        }
+                        Text(
+                            text = BuildConfig.TAG,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.3).sp,
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-                            .copy(alpha = 0.9f)
+                        containerColor = barBackdrop.m3AppBarColor(),
+                        scrolledContainerColor = barBackdrop.m3AppBarColor(),
                     ),
                     actions = {
                         IconButton(onClick = { showMenu = !showMenu }) {
@@ -393,7 +468,8 @@ class MainActivity : ComponentActivity() {
                         }
                         DropdownMenu(
                             expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
+                            onDismissRequest = { showMenu = false },
+                            shape = RoundedCornerShape(18.dp),
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.module_app_set_host_package_title)) },
@@ -434,13 +510,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onClick = {
                                     showMenu = false
-                                    val componentName = ComponentName(
-                                        this@MainActivity,
-                                        "${PackageNames.MODULE}.activity.MainActivityAlias"
-                                    )
-                                    val newState = !isLauncherIconEnabled
-                                    componentName.setEnabled(this@MainActivity, newState)
-                                    isLauncherIconEnabled = newState
+                                    toggleLauncherIcon()
                                 }
                             )
                             DropdownMenuItem(
@@ -456,378 +526,311 @@ class MainActivity : ComponentActivity() {
                 )
             }
         ) { innerPadding ->
-            Column(
+            LazyColumn(
                 modifier = Modifier
-                    .padding(innerPadding)
-                    .padding(top = 16.dp)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxSize()
+                    .m3BackdropLayer(barBackdrop),
+                contentPadding = PaddingValues(
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = innerPadding.calculateTopPadding() + 10.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 28.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // The activation card relies on the libxposed service, which is only
-                // bound when the module ships the libxposed entry point (standard flavor).
-                if (BuildConfig.HAS_LIBXPOSED_ENTRY) {
-                    val activationState = rememberActivationState()
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = activationState.color),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (activationState.isActivated) MaterialSymbols.OutlinedFilled.Check_circle else MaterialSymbols.OutlinedFilled.Warning,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp)
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column {
-                                Text(
-                                    text = activationState.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = activationState.desc,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
-                            }
-                        }
-                    }
+                item(key = "hero") {
+                    HeroHeaderCard(
+                        isDark = isDark,
+                        activationState = if (BuildConfig.HAS_LIBXPOSED_ENTRY) rememberActivationState() else null,
+                    )
                 }
 
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                MaterialSymbols.OutlinedFilled.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                stringResource(R.string.module_app_build_info_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        InfoItem(stringResource(R.string.module_app_build_commit_hash_label), BuildConfig.COMMIT_HASH)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        InfoItem(
-                            stringResource(R.string.module_app_build_commit_time_label),
-                            formatEpoch(BuildConfig.BUILD_TIMESTAMP, true)
+                item(key = "quick_actions") {
+                    GroupedSectionCard(isDark = isDark) {
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Open_in_new,
+                            badgeColor = Color(0xFF10B981),
+                            title = stringResource(R.string.module_app_open_wechat_title),
+                            subtitle = stringResource(R.string.module_app_open_wechat_summary),
+                            onClick = launchWeChat,
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Settings,
+                            badgeColor = Color(0xFF3B82F6),
+                            title = stringResource(R.string.module_app_open_settings_title),
+                            subtitle = stringResource(R.string.module_app_open_settings_summary),
+                            onClick = openModuleSettings,
                         )
                     }
                 }
 
-                ElevatedCard(
-                    onClick = {
-                        if (!(Shell.isAppGrantedRoot() ?: false)) {
-                            showNoRootDialog = true
-                        } else {
-                            val userId = androidUserId
-                            val hostPkg =
-                                prefs.getString("host_pkg_name", PackageNames.WECHAT)!!
-                            Shell.cmd(
-                                "am force-stop --user $userId $hostPkg",
-                                "am start --user $userId -n $hostPkg/${PackageNames.WECHAT}.ui.LauncherUI"
-                            ).submit { result ->
-                                if (result.isSuccess) {
-                                    finishAndRemoveTask()
-                                } else {
-                                    shortcutError = (result.out + result.err)
-                                        .joinToString("\n")
-                                        .ifBlank {
-                                            localizedContext.getString(
-                                                R.string.module_app_force_start_wechat_failed,
-                                                hostPkg,
-                                            )
-                                        }
-                                }
-                            }
+                item(key = "tools") {
+                    GroupedSectionCard(
+                        title = stringResource(R.string.settings_general_title),
+                        isDark = isDark,
+                    ) {
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Tune,
+                            badgeColor = Color(0xFF8B5CF6),
+                            title = stringResource(R.string.module_app_set_host_package_title),
+                            subtitle = hostPkgName,
+                            onClick = { showModifyHostPkgNameDialog = true },
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Build_circle,
+                            badgeColor = Color(0xFFF59E0B),
+                            title = stringResource(R.string.module_app_repair_loading_title),
+                            onClick = { showConfirmDeleteTinkerDialog = true },
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Delete_forever,
+                            badgeColor = Color(0xFFEF4444),
+                            title = stringResource(R.string.module_app_clear_data_title),
+                            onClick = { showConfirmDeleteModuleDataDialog = true },
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Style,
+                            badgeColor = Color(0xFF06B6D4),
+                            title = stringResource(
+                                if (isLauncherIconEnabled) R.string.module_app_hide_launcher_icon
+                                else R.string.module_app_show_launcher_icon,
+                            ),
+                            onClick = toggleLauncherIcon,
+                        )
+                    }
+                }
+
+                item(key = "links") {
+                    GroupedSectionCard(
+                        title = stringResource(R.string.module_app_about_title),
+                        isDark = isDark,
+                    ) {
+                        SettingsActionRow(
+                            icon = GitHubIcon,
+                            badgeColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF1F2937),
+                            title = stringResource(R.string.brand_github),
+                            subtitle = "Nancy804/WePower",
+                            onClick = { onUrlClick("https://github.com/Nancy804/WePower") },
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = TelegramIcon,
+                            badgeColor = Color(0xFF0EA5E9),
+                            title = stringResource(R.string.brand_telegram),
+                            subtitle = "t.me/+7j5dJ6g16B43OWVl",
+                            onClick = { onUrlClick("https://t.me/+7j5dJ6g16B43OWVl") },
+                        )
+                        SectionInsetDivider(isDark = isDark)
+                        SettingsActionRow(
+                            icon = MaterialSymbols.Outlined.Info,
+                            badgeColor = Color(0xFF10B981),
+                            title = stringResource(R.string.module_app_about_title),
+                            subtitle = stringResource(
+                                R.string.module_app_version_summary,
+                                BuildConfig.VERSION_NAME,
+                                BuildConfig.VERSION_CODE,
+                            ),
+                            onClick = { showAboutDialog = true },
+                        )
+                    }
+                }
+            }
+
+            if (showModifyHostPkgNameDialog) {
+                var pkgName by remember {
+                    mutableStateOf(
+                        prefs.getString(
+                            "host_pkg_name",
+                            PackageNames.WECHAT
+                        )!!
+                    )
+                }
+
+                AlertDialog(
+                    onDismissRequest = { showModifyHostPkgNameDialog = false },
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text(stringResource(R.string.module_app_set_host_package_title)) },
+                    text = {
+                        DefaultColumn {
+                            Text(stringResource(R.string.module_app_host_package_explanation))
+
+                            OutlinedTextField(
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.module_app_host_package_label,
+                                            PackageNames.WECHAT,
+                                        ),
+                                    )
+                                },
+                                value = pkgName,
+                                onValueChange = { pkgName = it },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                            )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Outlined.Open_in_new,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.module_app_open_wechat_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.module_app_open_wechat_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                ElevatedCard(
-                    onClick = {
-                        val hostPkg =
-                            prefs.getString("host_pkg_name", PackageNames.WECHAT)!!
-                        try {
-                            startActivity(dev.nancy.wepower.utils.android.Intent {
-                                setClassName(hostPkg, "${PackageNames.WECHAT}.ui.LauncherUI")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                putExtra(BuildConfig.TAG, "1")
-                            })
-                            isLaunchingWeChat = true
-                        } catch (e: Exception) {
-                            shortcutError = e.message
-                                ?: localizedContext.getString(R.string.module_app_open_wechat_failed, hostPkg)
-                        }
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showModifyHostPkgNameDialog = false
+                        }) { Text(stringResource(R.string.dialog_cancel)) }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = MaterialSymbols.Outlined.Settings,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.module_app_open_settings_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.module_app_open_settings_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    confirmButton = {
+                        Button(onClick = {
+                            showModifyHostPkgNameDialog = false
+                            hostPkgName = pkgName
+                            prefs.edit {
+                                putString("host_pkg_name", pkgName)
+                            }
+                        }) { Text(stringResource(R.string.dialog_confirm)) }
+                    })
+            }
+
+            if (showConfirmDeleteTinkerDialog) {
+                val paths = remember {
+                    @Suppress("SdCardPath")
+                    listOf(
+                        "/data/data/${PackageNames.WECHAT}/tinker",
+                        "/data/data/${PackageNames.WECHAT}/tinker_server",
+                        "/data/data/${PackageNames.WECHAT}/tinker_temp",
+                        "/data/user/0/${PackageNames.WECHAT}/tinker",
+                        "/data/user/0/${PackageNames.WECHAT}/tinker_server",
+                        "/data/user/0/${PackageNames.WECHAT}/tinker_temp",
+                        "/data/user/999/${PackageNames.WECHAT}/tinker",
+                        "/data/user/999/${PackageNames.WECHAT}/tinker_server",
+                        "/data/user/999/${PackageNames.WECHAT}/tinker_temp"
+                    )
                 }
 
-                if (showModifyHostPkgNameDialog) {
-                    var pkgName by remember {
-                        mutableStateOf(
-                            prefs.getString(
-                                "host_pkg_name",
-                                PackageNames.WECHAT
-                            )!!
+                AlertDialog(
+                    onDismissRequest = { showConfirmDeleteTinkerDialog = false },
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text(stringResource(R.string.module_app_repair_loading_title)) },
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.module_app_repair_loading_message,
+                                paths.joinToString("\n") { "- $it" },
+                            ),
                         )
-                    }
-
-                    AlertDialog(
-                        onDismissRequest = { showModifyHostPkgNameDialog = false },
-                        title = { Text(stringResource(R.string.module_app_set_host_package_title)) },
-                        text = {
-                            DefaultColumn {
-                                Text(stringResource(R.string.module_app_host_package_explanation))
-
-                                TextField(
-                                    label = {
-                                        Text(
-                                            stringResource(
-                                                R.string.module_app_host_package_label,
-                                                PackageNames.WECHAT,
-                                            ),
-                                        )
-                                    },
-                                    value = pkgName,
-                                    onValueChange = { pkgName = it }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showConfirmDeleteTinkerDialog = false
+                        }) { Text(stringResource(R.string.dialog_cancel)) }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            showConfirmDeleteTinkerDialog = false
+                            if (!(Shell.isAppGrantedRoot() ?: false)) {
+                                showNoRootDialog = true
+                            } else {
+                                paths.forEach { path ->
+                                    ProcessBuilder(
+                                        "su", "-mm", "-c",
+                                        "if [ -d '$path' ]; then " +
+                                                "find '$path' -mindepth 1 -exec rm -rf {} + ; " +
+                                                "chmod -R 000 '$path' ; " +
+                                                "fi"
+                                    )
+                                        .redirectErrorStream(true)
+                                        .start()
+                                }
+                                showToast(
+                                    this@MainActivity,
+                                    localizedContext.getString(R.string.module_app_repair_loading_success),
                                 )
                             }
+                        }) { Text(stringResource(R.string.dialog_confirm)) }
+                    })
+            }
 
-                        },
-                        dismissButton = {
-                            TextButton(onClick = {
-                                showModifyHostPkgNameDialog = false
-                            }) { Text(stringResource(R.string.dialog_cancel)) }
-                        },
-                        confirmButton = {
-                            Button(onClick = {
-                                showModifyHostPkgNameDialog = false
-                                prefs.edit {
-                                    putString("host_pkg_name", pkgName)
-                                }
-                            }) { Text(stringResource(R.string.dialog_confirm)) }
-                        })
+            if (showConfirmDeleteModuleDataDialog) {
+                val paths = remember {
+                    @Suppress("SdCardPath")
+                    listOf(
+                        "/data/data/${PackageNames.WECHAT}/files/mmkv/wepower_prefs",
+                        "/data/data/${PackageNames.WECHAT}/files/mmkv/wepower_prefs.crc",
+                    )
                 }
 
-                if (showConfirmDeleteTinkerDialog) {
-                    val paths = remember {
-                        @Suppress("SdCardPath")
-                        listOf(
-                            "/data/data/${PackageNames.WECHAT}/tinker",
-                            "/data/data/${PackageNames.WECHAT}/tinker_server",
-                            "/data/data/${PackageNames.WECHAT}/tinker_temp",
-                            "/data/user/0/${PackageNames.WECHAT}/tinker",
-                            "/data/user/0/${PackageNames.WECHAT}/tinker_server",
-                            "/data/user/0/${PackageNames.WECHAT}/tinker_temp",
-                            "/data/user/999/${PackageNames.WECHAT}/tinker",
-                            "/data/user/999/${PackageNames.WECHAT}/tinker_server",
-                            "/data/user/999/${PackageNames.WECHAT}/tinker_temp"
+                AlertDialog(
+                    onDismissRequest = { showConfirmDeleteModuleDataDialog = false },
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text(stringResource(R.string.module_app_clear_data_title)) },
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.module_app_clear_data_message,
+                                paths.joinToString("\n") { "- $it" },
+                            ),
                         )
-                    }
-
-                    AlertDialog(
-                        onDismissRequest = { showConfirmDeleteTinkerDialog = false },
-                        title = { Text(stringResource(R.string.module_app_repair_loading_title)) },
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.module_app_repair_loading_message,
-                                    paths.joinToString("\n") { "- $it" },
-                                ),
-                            )
-                        },
-                        dismissButton = {
-                            TextButton(onClick = {
-                                showConfirmDeleteTinkerDialog = false
-                            }) { Text(stringResource(R.string.dialog_cancel)) }
-                        },
-                        confirmButton = {
-                            Button(onClick = {
-                                showConfirmDeleteTinkerDialog = false
-                                if (!(Shell.isAppGrantedRoot() ?: false)) {
-                                    showNoRootDialog = true
-                                } else {
-                                    paths.forEach { path ->
-                                        ProcessBuilder(
-                                            "su", "-mm", "-c",
-                                            "if [ -d '$path' ]; then " +
-                                                    "find '$path' -mindepth 1 -exec rm -rf {} + ; " +
-                                                    "chmod -R 000 '$path' ; " +
-                                                    "fi"
-                                        )
-                                            .redirectErrorStream(true)
-                                            .start()
-                                    }
-                                    showToast(
-                                        this@MainActivity,
-                                        localizedContext.getString(R.string.module_app_repair_loading_success),
-                                    )
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showConfirmDeleteModuleDataDialog = false
+                        }) { Text(stringResource(R.string.dialog_cancel)) }
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            showConfirmDeleteModuleDataDialog = false
+                            if (!(Shell.isAppGrantedRoot() ?: false)) {
+                                showNoRootDialog = true
+                            } else {
+                                // if using Shell.cmd or su -c without -mm, the view of /data/user/0 is restricted
+                                paths.forEach { path ->
+                                    ProcessBuilder("su", "-mm", "-c", "rm -rf $path")
+                                        .redirectErrorStream(true)
+                                        .start()
                                 }
-                            }) { Text(stringResource(R.string.dialog_confirm)) }
-                        })
-                }
+                                showToast(
+                                    this@MainActivity,
+                                    localizedContext.getString(R.string.module_app_clear_data_success),
+                                )
+                            }
+                        }) { Text(stringResource(R.string.dialog_confirm)) }
+                    })
+            }
 
-                if (showConfirmDeleteModuleDataDialog) {
-                    val paths = remember {
-                        @Suppress("SdCardPath")
-                        listOf(
-                            "/data/data/${PackageNames.WECHAT}/files/mmkv/wepower_prefs",
-                            "/data/data/${PackageNames.WECHAT}/files/mmkv/wepower_prefs.crc",
-                        )
-                    }
+            if (showNoRootDialog) {
+                AlertDialog(
+                    onDismissRequest = { showNoRootDialog = false },
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text(stringResource(R.string.module_app_root_required_title)) },
+                    text = { Text(stringResource(R.string.module_app_root_required_message)) },
+                    confirmButton = {
+                        Button(onClick = {
+                            showNoRootDialog = false
+                        }) { Text(stringResource(R.string.dialog_confirm)) }
+                    })
+            }
 
-                    AlertDialog(
-                        onDismissRequest = { showConfirmDeleteModuleDataDialog = false },
-                        title = { Text(stringResource(R.string.module_app_clear_data_title)) },
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.module_app_clear_data_message,
-                                    paths.joinToString("\n") { "- $it" },
-                                ),
-                            )
-                        },
-                        dismissButton = {
-                            TextButton(onClick = {
-                                showConfirmDeleteModuleDataDialog = false
-                            }) { Text(stringResource(R.string.dialog_cancel)) }
-                        },
-                        confirmButton = {
-                            Button(onClick = {
-                                showConfirmDeleteModuleDataDialog = false
-                                if (!(Shell.isAppGrantedRoot() ?: false)) {
-                                    showNoRootDialog = true
-                                } else {
-                                    // if using Shell.cmd or su -c without -mm, the view of /data/user/0 is restricted
-                                    paths.forEach { path ->
-                                        ProcessBuilder("su", "-mm", "-c", "rm -rf $path")
-                                            .redirectErrorStream(true)
-                                            .start()
-                                    }
-                                    showToast(
-                                        this@MainActivity,
-                                        localizedContext.getString(R.string.module_app_clear_data_success),
-                                    )
-                                }
-                            }) { Text(stringResource(R.string.dialog_confirm)) }
-                        })
-                }
-
-                if (showNoRootDialog) {
-                    AlertDialog(
-                        onDismissRequest = { showNoRootDialog = false },
-                        title = { Text(stringResource(R.string.module_app_root_required_title)) },
-                        text = { Text(stringResource(R.string.module_app_root_required_message)) },
-                        confirmButton = {
-                            Button(onClick = {
-                                showNoRootDialog = false
-                            }) { Text(stringResource(R.string.dialog_confirm)) }
-                        })
-                }
-
-                shortcutError?.let { error ->
-                    AlertDialog(
-                        onDismissRequest = { shortcutError = null },
-                        title = { Text(stringResource(R.string.module_app_operation_failed_title)) },
-                        text = { Text(error) },
-                        confirmButton = {
-                            Button(onClick = {
-                                shortcutError = null
-                            }) { Text(stringResource(R.string.dialog_confirm)) }
-                        })
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier
-                        .padding(vertical = 4.dp)
-                        .alpha(0.1f),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                LinkCard(
-                    icon = GitHubIcon,
-                    title = stringResource(R.string.brand_github),
-                    subtitle = "Ujhhgtg/WePower",
-                    onClick = { onUrlClick("https://github.com/Ujhhgtg/WePower") }
-                )
-                LinkCard(
-                    icon = TelegramIcon,
-                    title = stringResource(R.string.brand_telegram),
-                    subtitle = "https://t.me/+7j5dJ6g16B43OWVl",
-                    onClick = { onUrlClick("https://t.me/+7j5dJ6g16B43OWVl") }
-                )
+            shortcutError?.let { error ->
+                AlertDialog(
+                    onDismissRequest = { shortcutError = null },
+                    shape = RoundedCornerShape(24.dp),
+                    title = { Text(stringResource(R.string.module_app_operation_failed_title)) },
+                    text = { Text(error) },
+                    confirmButton = {
+                        Button(onClick = {
+                            shortcutError = null
+                        }) { Text(stringResource(R.string.dialog_confirm)) }
+                    })
             }
 
             if (showAboutDialog) {
                 AlertDialog(
                     onDismissRequest = { showAboutDialog = false },
+                    shape = RoundedCornerShape(24.dp),
                     title = { Text(text = stringResource(R.string.module_app_about_title)) },
                     text = {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(stringResource(R.string.module_app_about_description, BuildConfig.TAG))
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(stringResource(R.string.module_app_about_version, BuildConfig.VERSION_NAME))
                             Text(stringResource(R.string.module_app_about_version_code, BuildConfig.VERSION_CODE))
                             Text(stringResource(R.string.module_app_about_authors))
@@ -844,51 +847,258 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun InfoItem(label: String, value: String) {
-        Column {
+    private fun HeroHeaderCard(
+        isDark: Boolean,
+        activationState: ActivationState?,
+    ) {
+        val gradientColors = when {
+            activationState != null && !activationState.isActivated -> if (isDark) {
+                listOf(Color(0xFF451A1E), Color(0xFF281218))
+            } else {
+                listOf(Color(0xFFEF4444), Color(0xFFDC2626))
+            }
+
+            isDark -> listOf(Color(0xFF0A3D31), Color(0xFF0E2936))
+            else -> listOf(Color(0xFF059669), Color(0xFF0D9488))
+        }
+        val heroShape = RoundedCornerShape(26.dp)
+        val badgeIcon = when {
+            activationState == null -> MaterialSymbols.Outlined.Shield
+            activationState.isActivated -> MaterialSymbols.OutlinedFilled.Check_circle
+            else -> MaterialSymbols.OutlinedFilled.Warning
+        }
+        val statusPill = when {
+            activationState == null -> "Zygisk"
+            activationState.isActivated -> activationState.title
+            else -> activationState.title
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = heroShape,
+            color = Color.Transparent,
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = Color.White.copy(alpha = if (isDark) 0.12f else 0.24f),
+            ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.linearGradient(gradientColors))
+                    .padding(20.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(NukeSquircleShape(15.dp))
+                            .background(Color.White.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = badgeIcon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BuildConfig.TAG,
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = activationState?.desc ?: stringResource(
+                                R.string.module_app_version_summary,
+                                BuildConfig.VERSION_NAME,
+                                BuildConfig.VERSION_CODE,
+                            ),
+                            color = Color.White.copy(alpha = 0.82f),
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.2f))
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = statusPill,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.Black.copy(alpha = if (isDark) 0.26f else 0.14f))
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    HeroMetricItem(
+                        label = stringResource(R.string.module_app_build_commit_hash_label),
+                        value = BuildConfig.COMMIT_HASH,
+                        monospace = true,
+                        modifier = Modifier.weight(0.85f),
+                    )
+                    HeroMetricItem(
+                        label = stringResource(R.string.module_app_build_commit_time_label),
+                        value = formatEpoch(BuildConfig.BUILD_TIMESTAMP, true),
+                        monospace = false,
+                        modifier = Modifier.weight(1.35f),
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun HeroMetricItem(
+        label: String,
+        value: String,
+        monospace: Boolean,
+        modifier: Modifier = Modifier,
+    ) {
+        Column(modifier = modifier) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = Color.White.copy(alpha = 0.68f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 
     @Composable
-    private fun LinkCard(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-        ElevatedCard(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth()
+    private fun GroupedSectionCard(
+        title: String? = null,
+        isDark: Boolean,
+        content: @Composable ColumnScope.() -> Unit,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceBright,
+                border = BorderStroke(
+                    width = 0.5.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f),
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = content,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun SectionInsetDivider(isDark: Boolean) {
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+            thickness = 0.5.dp,
+            color = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f),
+        )
+    }
+
+    @Composable
+    private fun SettingsActionRow(
+        icon: ImageVector,
+        badgeColor: Color,
+        title: String,
+        subtitle: String? = null,
+        onClick: () -> Unit,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(NukeSquircleShape(11.dp))
+                    .background(badgeColor.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    modifier = Modifier.size(20.dp),
+                    tint = badgeColor,
                 )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = MaterialSymbols.Outlined.Chevron_right,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            )
         }
     }
 }

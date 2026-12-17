@@ -3,6 +3,7 @@
 package dev.nancy.wepower.ui.content.m3
 
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import dev.nancy.wepower.ui.content.nuke.NukeSquircleShape
 
 /**
  * A [CompositionLocal] that provides the dynamically calculated [Shape] for items
@@ -132,7 +134,7 @@ fun BaseWidget(
         ?: if (selected) {
             baseContentColor
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MaterialTheme.colorScheme.primary
         }
 
     val finalDescriptionColor = when {
@@ -148,23 +150,29 @@ fun BaseWidget(
      * This avoids double-applying alpha when the clickable ListItem is disabled,
      * and it also lets the non-clickable ListItem share exactly the same disabled look.
      */
+    val trailingNeutralColor = if (selected) {
+        baseContentColor
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     val colors = ListItemDefaults.colors(
         containerColor = backgroundColor,
         contentColor = baseContentColor,
         leadingContentColor = resolvedIconColor,
-        trailingContentColor = resolvedIconColor,
+        trailingContentColor = trailingNeutralColor,
         supportingContentColor = finalDescriptionColor,
 
         selectedContainerColor = backgroundColor,
         selectedContentColor = baseContentColor,
         selectedLeadingContentColor = resolvedIconColor,
-        selectedTrailingContentColor = resolvedIconColor,
+        selectedTrailingContentColor = trailingNeutralColor,
         selectedSupportingContentColor = finalDescriptionColor,
 
         disabledContainerColor = backgroundColor,
         disabledContentColor = baseContentColor,
         disabledLeadingContentColor = resolvedIconColor,
-        disabledTrailingContentColor = resolvedIconColor,
+        disabledTrailingContentColor = trailingNeutralColor,
         disabledSupportingContentColor = finalDescriptionColor
     )
 
@@ -181,21 +189,24 @@ fun BaseWidget(
     val leadingContent: (@Composable () -> Unit)? =
         if (icon != null || iconPlaceholder) {
             {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .alpha(alpha),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (icon != null) {
+                if (icon != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .alpha(alpha)
+                            .clip(NukeSquircleShape(11.dp))
+                            .background(resolvedIconColor.copy(alpha = if (selected) 0.18f else 0.13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                             tint = resolvedIconColor
                         )
-                    } else {
-                        Spacer(modifier = Modifier.size(24.dp))
                     }
+                } else {
+                    Spacer(modifier = Modifier.size(36.dp))
                 }
             }
         } else {

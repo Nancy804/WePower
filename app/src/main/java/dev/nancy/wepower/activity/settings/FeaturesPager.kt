@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.composables.icons.materialsymbols.MaterialSymbols
@@ -93,14 +96,28 @@ fun FeaturesPager(onOpenCategory: (String) -> Unit) {
 
     M3ListScaffold(title = stringResource(R.string.nav_features)) {
         item {
-            OutlinedTextField(
+            TextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier
                     .padding(top = 12.dp, start = 16.dp, end = 16.dp)
                     .fillMaxWidth(),
-                label = { Text(stringResource(R.string.features_search_hint)) },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.features_search_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
                 singleLine = true,
+                shape = RoundedCornerShape(24.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
                 leadingIcon = {
                     Icon(
                         imageVector = MaterialSymbols.Outlined.Search,
@@ -159,6 +176,7 @@ fun FeaturesPager(onOpenCategory: (String) -> Unit) {
                     item(key = NEW_FEATURES_CATEGORY) {
                         BaseWidget(
                             icon = MaterialSymbols.Outlined.Fiber_new,
+                            iconColor = Color(0xFFF59E0B),
                             title = stringResource(featureCategoryTitleRes(NEW_FEATURES_CATEGORY)),
                             description = stringResource(
                                 R.string.features_new_summary,
@@ -179,6 +197,7 @@ fun FeaturesPager(onOpenCategory: (String) -> Unit) {
                         val enabledCount = FeatureCategoryState.enabledItems().size
                         BaseWidget(
                             icon = MaterialSymbols.Outlined.Check_circle,
+                            iconColor = Color(0xFF10B981),
                             title = stringResource(featureCategoryTitleRes(ENABLED_FEATURES_CATEGORY)),
                             description = stringResource(R.string.feature_category_enabled_summary, enabledCount),
                             onClick = { onOpenCategory(ENABLED_FEATURES_CATEGORY) },
@@ -201,6 +220,7 @@ fun FeaturesPager(onOpenCategory: (String) -> Unit) {
                         item(key = category.id) {
                             BaseWidget(
                                 icon = category.icon,
+                                iconColor = category.accentColor,
                                 title = stringResource(category.titleRes),
                                 onClick = { onOpenCategory(category.id) },
                                 trailingContent = {

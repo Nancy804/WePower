@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +107,7 @@ private data class NukeRootEntry(
     val title: String,
     val glyph: NukeGlyphKind? = null,
     val imageVector: ImageVector? = null,
+    val tint: Color? = null,
     val count: Int? = null,
     val destination: NukeDestination? = null,
     val action: (() -> Unit)? = null,
@@ -190,6 +192,7 @@ private fun NukeHomePage(
             NukeRootEntry(
                 title = localizedContext.getString(featureCategoryTitleRes(NEW_FEATURES_CATEGORY)),
                 imageVector = MaterialSymbols.Outlined.Fiber_new,
+                tint = Color(0xFFF59E0B),
                 count = NEW_FEATURE_ITEMS.count { it is SwitchFeature },
                 destination = NukeDestination.Category(NEW_FEATURES_CATEGORY),
             )
@@ -198,6 +201,7 @@ private fun NukeHomePage(
             NukeRootEntry(
                 title = localizedContext.getString(featureCategoryTitleRes(ENABLED_FEATURES_CATEGORY)),
                 imageVector = MaterialSymbols.Outlined.Check_circle,
+                tint = Color(0xFF10B981),
                 count = enabledItems.size,
                 destination = NukeDestination.Category(ENABLED_FEATURES_CATEGORY),
             )
@@ -207,6 +211,7 @@ private fun NukeHomePage(
                 NukeRootEntry(
                     title = localizedContext.getString(category.titleRes),
                     imageVector = category.icon,
+                    tint = category.accentColor,
                     count = featureItems.count { category.id in it.categoryIds },
                     destination = NukeDestination.Category(category.id),
                 )
@@ -216,6 +221,7 @@ private fun NukeHomePage(
             NukeRootEntry(
                 title = stringResource(R.string.nuke_module_debug_title),
                 imageVector = MaterialSymbols.Outlined.Settings,
+                tint = Color(0xFF64748B),
                 count = FeaturesProvider.ALL_FEATURES.size,
                 destination = NukeDestination.ModuleDebug,
             )
@@ -225,26 +231,31 @@ private fun NukeHomePage(
         NukeRootEntry(
             stringResource(R.string.nuke_update_title),
             imageVector = MaterialSymbols.Outlined.Update,
+            tint = Color(0xFF0EA5E9),
             destination = NukeDestination.Update,
         ),
         NukeRootEntry(
             stringResource(R.string.nuke_general_settings_title),
             imageVector = MaterialSymbols.Outlined.Settings,
+            tint = Color(0xFF3B82F6),
             destination = NukeDestination.GeneralSettings,
         ),
         NukeRootEntry(
             stringResource(R.string.nuke_appearance_title),
             imageVector = MaterialSymbols.Outlined.Style,
+            tint = Color(0xFFA855F7),
             destination = NukeDestination.Appearance,
         ),
         NukeRootEntry(
             stringResource(R.string.nuke_about_title),
             imageVector = MaterialSymbols.Outlined.Info,
+            tint = Color(0xFF10B981),
             destination = NukeDestination.About,
         ),
         NukeRootEntry(
             title = stringResource(R.string.nuke_support_us_title),
             imageVector = MaterialSymbols.Outlined.Volunteer_activism,
+            tint = Color(0xFFEC4899),
             action = {
                 "https://ifdian.net/a/ujhhgtg".toUri().openInSystem(context, true)
             },
@@ -360,7 +371,7 @@ private fun NukeRootEntryGroup(
                 leading = {
                     val imageVector = entry.imageVector
                     if (imageVector != null) {
-                        NukeVectorCategoryIcon(imageVector)
+                        NukeVectorCategoryIcon(imageVector, tint = entry.tint)
                     } else {
                         NukeCategoryIcon(entry.glyph ?: NukeGlyphKind.Info)
                     }
